@@ -21,13 +21,12 @@ export type RegistryOptions = {
 
 export const DEFAULT_TIMEOUT_MS = 60_000;
 
-type IntegrationRunner = (source: EventSource, endSearchDate: Date, timeoutMs: number) => Promise<SourceResult>;
-
 /**
  * Maps `integrationType` strings to integrations and runs them.
  */
 export class IntegrationRegistry {
-    private runners = new Map<string, IntegrationRunner>();
+    // Options types are erased here (`any`); runIntegration<TOptions> is generic over whichever
+    // integration it is handed, so parseOptions -> fetchEvents stays type-checked there.
     private integrations = new Map<string, EventIntegration<any>>();
     private defaultTimeoutMs: number;
 
@@ -47,23 +46,18 @@ export class IntegrationRegistry {
             throw new Error(`Integration "${type}" is missing docs.title/docs.summary`);
         if (typeof integration.optionsSchema?.parse !== 'function')
             throw new Error(`Integration "${type}" is missing optionsSchema`);
-        if (this.runners.has(type))
+        if (this.integrations.has(type))
             throw new Error(`Integration "${type}" is already registered`);
 
         this.integrations.set(type, integration);
-
-        // Closing over the typed integration erases TOptions for storage while keeping
-        // parseOptions -> fetchEvents type-checked inside runIntegration.
-        this.runners.set(type, (source, endSearchDate, timeoutMs) =>
-            runIntegration(integration, source, endSearchDate, timeoutMs));
     }
 
     has(type: string): boolean {
-        return this.runners.has(type);
+        return this.integrations.has(type);
     }
 
     types(): string[] {
-        return [...this.runners.keys()];
+        return [...this.integrations.keys()];
     }
 
     get(type: string): EventIntegration<any> | undefined {
@@ -77,8 +71,8 @@ export class IntegrationRegistry {
 
     /** Collect one source. Never rejects. */
     async collectEventsFromSource(source: EventSource, endSearchDate: Date): Promise<SourceResult> {
-        const run = this.runners.get(source.integrationType);
-        if (!run) {
+        const integration = this.integrations.get(source.integrationType);
+        if (!integration) {
             return {
                 source,
                 status: 'failed',
@@ -88,7 +82,7 @@ export class IntegrationRegistry {
                 durationMs: 0,
             };
         }
-        return run(source, endSearchDate, source.timeoutMs ?? this.defaultTimeoutMs);
+        return runIntegration(integration, source, endSearchDate, source.timeoutMs ?? this.defaultTimeoutMs);
     }
 }
 

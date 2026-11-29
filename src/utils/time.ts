@@ -1,4 +1,4 @@
-import type { EventRecord } from "../definitions.js";
+import type { EventRecord } from "../definitions.ts";
 
 function formatTime(date: Date, hoursOnly = false) {
     const hours = date.getHours() % 12 || 12;

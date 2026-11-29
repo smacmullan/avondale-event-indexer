@@ -119,7 +119,7 @@ export function usageText(exporters: readonly Exporter[]): string {
 Usage: node index.ts [options]
 
 Runs the pipeline: collect -> process -> export. Collecting writes output/rawEvents.json,
-processing writes output/events.json, and each later stage can be re-run from those files.
+processing writes output/processedEvents.json, and each later stage can be re-run from those files.
 
 Options:
   --from <stage>        First stage to run: collect (default), process, export.
@@ -141,7 +141,7 @@ ${exporterList}
 Examples:
   node index.ts                          Everything (on-demand exporters skipped)
   node index.ts --from process           Re-process rawEvents.json, then export
-  node index.ts --from export            Re-export events.json
+  node index.ts --from export            Re-export output/processedEvents.json
   node index.ts --export postImages      Render images from your edited eventList.md
   node index.ts --to collect             Just collect and save rawEvents.json
   node index.ts --describe jsonLd        Show how to configure a jsonLd source

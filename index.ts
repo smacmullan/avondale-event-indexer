@@ -50,8 +50,8 @@ try {
     if (error instanceof UsageError) {
         console.error(`${error.message}\nRun "node index.ts --help" for usage.`);
     } else if (error instanceof ProcessStepError) {
-        // A failed step stops the run: events.json keeps its last good contents and nothing is exported.
-        console.error(`${error.message}\noutput/events.json was not updated and nothing was exported.`);
+        // A failed step stops the run: processedEvents.json keeps its last good contents and nothing is exported.
+        console.error(`${error.message}\noutput/processedEvents.json was not updated and nothing was exported.`);
     } else {
         console.error(error instanceof Error ? (error.stack ?? error.message) : error);   // unexpected: keep the stack
     }
