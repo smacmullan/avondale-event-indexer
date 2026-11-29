@@ -5,7 +5,7 @@ export type StepResult = {
     step: string;
     inputCount: number;
     outputCount: number;
-    removed: { name: string; reason: string }[];
+    removed: { name: string; reason: string; organizer?: string }[];
     changed: { name: string; detail: string }[];
     durationMs: number;
 };
@@ -53,8 +53,8 @@ export async function processEvents(
         const removed: StepResult['removed'] = [];
         const changed: StepResult['changed'] = [];
         const ctx: StepContext = {
-            remove(event, reason) {
-                removed.push({ name: event.name, reason });
+            remove(event, reason, details) {
+                removed.push({ name: event.name, reason, ...details });
                 return null;
             },
             change(before, after, detail = '') {
@@ -104,7 +104,7 @@ export function formatProcessSummary(steps: readonly StepResult[], verbose = fal
             return line;
         return [
             line,
-            ...s.removed.map(r => `      - removed "${r.name}": ${r.reason}`),
+            ...s.removed.map(r => `      - removed "${r.name}"${r.organizer ? ` (${r.organizer})` : ''}: ${r.reason}`),
             ...s.changed.map(c => `      ~ "${c.name}": ${c.detail}`),
         ].join('\n');
     }).join('\n');

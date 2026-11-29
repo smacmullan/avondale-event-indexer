@@ -3,7 +3,7 @@ import type { EventRecord } from '../definitions.ts';
 /** What a step can tell the runner about the events it touches. Both calls are recorded in the step's report. */
 export interface StepContext {
     /** Record that the step removed an event. Returns null, so per-event steps can `return ctx.remove(event, reason)`. */
-    remove(event: EventRecord, reason: string): null;
+    remove(event: EventRecord, reason: string, details?: { organizer?: string }): null;
     /** Record that the step changed an event. Returns the new event. */
     change(before: EventRecord, after: EventRecord, detail?: string): EventRecord;
 }

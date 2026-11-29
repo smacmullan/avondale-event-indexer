@@ -10,12 +10,15 @@ import { defaultProcessSteps } from '../src/process/defaultSteps.ts';
 import { removeClosed } from '../src/process/steps/removeClosed.ts';
 import { removeExcludedEvents } from '../src/process/steps/removeExcludedEvents.ts';
 import { trimLocations } from '../src/process/steps/trimLocations.ts';
+import { dedupe } from '../src/process/steps/dedupe.ts';
 import { normalizeDurations } from '../src/process/steps/normalizeDurations.ts';
 import { sortEvents } from '../src/process/steps/sortEvents.ts';
 import { filterForUpcomingWeek } from '../src/process/steps/filterForUpcomingWeek.ts';
 
 const ev = (name: string, startDate = '2030-01-05T20:00:00.000Z', extra: Partial<EventRecord> = {}): EventRecord =>
     ({ name, startDate, ...extra });
+const dinner = (startDate = '2030-01-05T20:00:00.000Z', extra: Partial<EventRecord> = {}): EventRecord =>
+    ev('Community Dinner', startDate, { organizer: { name: 'Avondale Community Center' }, ...extra });
 /** Local-time ISO string, so duration tests don't depend on the machine's timezone. */
 const local = (day: number, hour: number) => new Date(2030, 0, day, hour, 0, 0, 0).toISOString();
 /** Runs with deep-frozen inputs, so any step that mutates its input throws. */
@@ -115,6 +118,83 @@ test('sortEvents sorts chronologically without touching its input array', async 
     assert.deepEqual(events.map(e => e.name), ['Early', 'Late']);
 });
 
+test('dedupe removes exact duplicates and reports the removal', async () => {
+    const { events, steps } = await run([dinner(), dinner()], [dedupe()]);
+    assert.equal(events.length, 1);
+    assert.equal(steps[0].removed.length, 1);
+    assert.match(steps[0].removed[0].reason, /automatic duplicate of "Community Dinner"/);
+    assert.match(formatProcessSummary(steps, true), /- removed "Community Dinner" \(Avondale Community Center\): automatic duplicate of "Community Dinner" \(Avondale Community Center\)/);
+});
+
+test('dedupe keeps the event from the preferred source', async () => {
+    const lowerPriority = dinner(undefined, {
+        source: { name: 'Aggregator', dedupeRank: 2 },
+    });
+    const preferred = dinner(undefined, {
+        source: { name: 'Organizer', dedupeRank: 0 },
+    });
+
+    const { events } = await run([lowerPriority, preferred], [dedupe()]);
+    assert.equal(events.length, 1);
+    assert.deepEqual(events[0].source, preferred.source);
+});
+
+test('dedupe fills missing keeper details and reports the change without mutating inputs', async () => {
+    const dropped = dinner(undefined, {
+        source: { name: 'Aggregator', dedupeRank: 2 },
+        url: 'https://example.com/dinner',
+    });
+    const keeper = dinner(undefined, {
+        source: { name: 'Organizer', dedupeRank: 0 },
+    });
+
+    const { events, steps } = await run([dropped, keeper], [dedupe()]);
+    assert.equal(events[0].url, dropped.url);
+    assert.equal(steps[0].changed.length, 1);
+    assert.match(steps[0].changed[0].detail, /copied url/);
+    assert.equal(keeper.url, undefined);
+});
+
+test('dedupe review accepts a review-band match', async () => {
+    let reviewed = 0;
+    const { events, steps } = await run([dinner(), dinner('2030-01-05T21:00:00.000Z')], [
+        dedupe({
+            config: { autoRemoveThreshold: 90, reviewThreshold: 80 },
+            review: (_existing, _candidate, match) => {
+                reviewed++;
+                assert.ok(match.score >= 80 && match.score < 90);
+                return true;
+            },
+        }),
+    ]);
+
+    assert.equal(reviewed, 1);
+    assert.equal(events.length, 1);
+    assert.match(steps[0].removed[0].reason, /confirmed duplicate/);
+});
+
+test('dedupe review rejection keeps the candidate', async () => {
+    const { events, steps } = await run([dinner(), dinner('2030-01-05T21:00:00.000Z')], [
+        dedupe({ config: { autoRemoveThreshold: 90, reviewThreshold: 80 }, review: () => false }),
+    ]);
+
+    assert.equal(events.length, 2);
+    assert.equal(steps[0].removed.length, 0);
+});
+
+test('dedupe honors a custom review threshold', async () => {
+    let reviewed = false;
+    const { events } = await run([dinner(), dinner('2030-01-05T21:00:00.000Z')], [
+        dedupe({
+            config: { autoRemoveThreshold: 90, reviewThreshold: 90 },
+            review: () => { reviewed = true; return true; },
+        }),
+    ]);
+
+    assert.equal(events.length, 2);
+    assert.equal(reviewed, false);
+});
+
 test('source survives the built-in cleaning steps', async () => {
     const source = { name: 'Venue', dedupeRank: 0 };
     const { events } = await run(
@@ -179,7 +259,7 @@ test('whole-list steps work: a step can see every event at once', async () => {
 
 test('default steps run in the expected order', () => {
     assert.deepEqual(defaultProcessSteps.map(s => s.name),
-        ['removeClosed', 'removeExcludedEvents', 'trimLocations', 'normalizeDurations', 'sortEvents']);
+        ['removeClosed', 'removeExcludedEvents', 'trimLocations', 'dedupe', 'normalizeDurations', 'sortEvents']);
 });
 
 test('filterForUpcomingWeek keeps events from the upcoming Monday up to (not including) the Monday after', async () => {

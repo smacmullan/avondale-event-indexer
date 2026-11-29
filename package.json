@@ -16,6 +16,7 @@
   "license": "AGPL-3.0-or-later",
   "dependencies": {
     "cheerio": "^1.0.0-rc.12",
+    "fuzzball": "^2.2.6",
     "googleapis": "^190.0.0",
     "ical": "^0.8.0",
     "markdown-it": "^14.1.0",
