@@ -52,7 +52,7 @@ export function renderNewsletterHtml(days: readonly DayGroup[]): string {
                 ? `<a href="${escapeHtml(url)}" target="_blank">${escapeHtml(event.name)}</a>`
                 : escapeHtml(event.name);
 
-            output += `<tr><td style="width: 90px; vertical-align: top;  padding-bottom: 10px;"><p style="text-align: right; padding-right: 10px;"><strong>${escapeHtml(timeRange)}</strong></p></td><td style="padding-bottom: 10px;">${nameHtml}${organizerName ? ` - ${escapeHtml(organizerName)}` : ""}</td></tr>`;
+            output += `<tr><td style="width: 90px; vertical-align: top;  padding-bottom: 10px;"><p style="text-align: right; padding-right: 10px;"><strong>${escapeHtml(timeRange)}</strong></p></td><td style="padding-bottom: 10px;"><p>${nameHtml}${organizerName ? ` - ${escapeHtml(organizerName)}` : ""}</p><p></p></td></tr>`;
         }
 
         output += `</tbody></table>`;
