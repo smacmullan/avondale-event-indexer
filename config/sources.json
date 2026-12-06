@@ -271,7 +271,7 @@
         "name": "Moody's Market",
         "integrationType": "jsonLd",
         "options": {
-            "url": "https://www.moodysmarket.com/moodyclasses"
+            "url": "https://moodyscake.com/events"
         }
     },
     {

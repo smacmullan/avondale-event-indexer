@@ -43,10 +43,15 @@ export function cleanupEventName(event: EventRecord): EventRecord {
             return event;
         }
 
-        const cleanedName = toTitleCase(cleanedParts);
+        let cleanedName = toTitleCase(cleanedParts);
 
         if (!isValidEventName(cleanedName)) {
             return event;
+        }
+
+        if (cleanedName.startsWith("Chicago Ecstatic Dance")){
+            // "Chicago Ecstatic Dance" is a frequently recurring event whose tokens often don't get removed
+            cleanedName = "Chicago Ecstatic Dance";
         }
 
         return {
