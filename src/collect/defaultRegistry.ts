@@ -5,7 +5,6 @@ import { jsonLdIntegration } from './integrations/jsonLd.ts';
 import { googleCalendarIntegration } from './integrations/googleCalendar.ts';
 import { googleSheetIntegration } from './integrations/googleSheet.ts';
 import { plotIntegration } from './integrations/plot.ts';
-import { do312Integration } from './integrations/do312.ts';
 import { webCalIntegration } from './integrations/webcal.ts';
 import { microdataIntegration } from './integrations/microdata.ts';
 import { bookManagerIntegration } from './integrations/bookManager.ts';
@@ -31,7 +30,6 @@ const builtIns: EventIntegration<any>[] = [
     googleCalendarIntegration,
     googleSheetIntegration,
     plotIntegration,
-    do312Integration,
     webCalIntegration,
     microdataIntegration,
     bookManagerIntegration,

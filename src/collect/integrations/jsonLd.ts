@@ -19,6 +19,8 @@ const optionsSchema = z.object({
         .describe('The hub page loads its links dynamically and needs a headless browser (slower, more resource intensive)'),
     eventPagesRequireRendering: z.boolean().default(false)
         .describe('The event pages load their JSON-LD dynamically and need a headless browser (slower, more resource intensive)'),
+    requiredLocationId: z.string().optional()
+        .describe('If set, only events whose JSON-LD location "@id" matches this exactly are kept (e.g. "https://do312.com/venues/late-bar#place"). Useful when event pages include events at other venues'),
 }).strict();
 
 export type JsonLdOptions = z.infer<typeof optionsSchema>;
@@ -78,7 +80,12 @@ export const jsonLdIntegration = defineIntegration({
         }
 
         // Filter out any null values and flatten sub-arrays into single array
-        const rawEvents = allEventData.filter(eventData => eventData !== null).flat();
+        const allRawEvents = allEventData.filter(eventData => eventData !== null).flat();
+
+        // Keep only events at the configured location (if one is set; will also exclude events with no location specified)
+        const rawEvents = options.requiredLocationId
+            ? allRawEvents.filter(event => event.location?.['@id'] === options.requiredLocationId)
+            : allRawEvents;
 
         // This source can't pre-filter by date, so filter here.
         const events = standardizeAll(rawEvents, (event: any) => standardizeJsonLdEvent(event, source), source.name);
@@ -103,15 +110,12 @@ export async function extractJsonLdEventsFromHtml(
         if (shouldSkipPage?.($))
             return [];
 
-        let jsonLdData: any[] = [];
+        const jsonLdData: any[] = [];
         $('script[type="application/ld+json"]').each((i, element) => {
             const jsonLd = $(element).html();
             if (jsonLd) {
                 try {
                     const jsonLdJSON = JSON.parse(jsonLd);
-                    if (jsonLdJSON && !jsonLdJSON.url)
-                        jsonLdJSON.url = url;
-
                     jsonLdData.push(jsonLdJSON);
                 } catch (error) {
                     console.error(`[${source.name}] Error parsing JSON-LD on ${url}:`, error);
@@ -119,8 +123,7 @@ export async function extractJsonLdEventsFromHtml(
             }
         });
 
-        jsonLdData = jsonLdData.flat();
-        return jsonLdData.filter(item => item['@type'] && item['@type'].includes("Event"));
+        return extractEventsFromJsonLdBlocks(jsonLdData, url);
     } catch (error) {
         console.error(`[${source.name}] Error fetching a page (${url}):`, error instanceof Error ? error.message : error);
         return null;
@@ -144,14 +147,7 @@ async function extractJsonLdEventsFromRenderedPage(page: Page, url: string, sour
             }).filter(item => item !== null);
         });
 
-        // Add `url` to JSON-LD data if missing
-        jsonLdData.forEach((item: any) => {
-            if (item && !item.url) {
-                item.url = url;
-            }
-        });
-
-        return jsonLdData.filter((item: any) => item['@type'] && item['@type'].includes('Event'));
+        return extractEventsFromJsonLdBlocks(jsonLdData, url);
     } catch (error) {
         console.error(`[${source.name}] Error processing event page: ${url}`, error instanceof Error ? error.message : error);
         return null;
@@ -255,4 +251,39 @@ function deduplicateEvents(events: EventRecord[]) {
         ).values()
     ];
     return uniqueEvents;
+}
+
+/**
+ * Turns the raw JSON-LD blocks found on a page into a flat list of Event objects.
+ */
+function extractEventsFromJsonLdBlocks(jsonLdBlocks: any[], pageUrl: string): any[] {
+    const events: any[] = [];
+
+    for (const block of jsonLdBlocks) {
+        // wrap any single items in an array for consistency
+        const topLevelItems = Array.isArray(block) ? block : [block];
+
+        for (const topLevelItem of topLevelItems) {
+            if (!topLevelItem)
+                continue;
+
+            // If the item wraps its contents in "@graph", look inside it; otherwise use the item itself
+            const graphItems = topLevelItem['@graph'];
+            const candidates = Array.isArray(graphItems) ? graphItems : [topLevelItem];
+
+            for (const candidate of candidates) {
+                // keep only candidates whose @type contains "Event" (e.g. "Event", "MusicEvent")
+                // @type may be a string or an array.
+                const types = [candidate?.['@type']].flat();
+                const isEvent = types.some(type => typeof type === 'string' && type.includes('Event'));
+                if (!isEvent)
+                    continue;
+
+                // copying the event to the output, falling back to the page URL if the event has no URL of its own.
+                events.push({ ...candidate, url: candidate.url || pageUrl });
+            }
+        }
+    }
+
+    return events;
 }

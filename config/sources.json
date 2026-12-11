@@ -83,9 +83,11 @@
     },
     {
         "name": "Late Bar",
-        "integrationType": "do312",
+        "integrationType": "jsonLd",
         "options": {
-            "url": "https://do312.com/venues/late-bar.json"
+            "url": "https://do312.com/venues/late-bar",
+            "eventLinkMustInclude": "/events/",
+            "requiredLocationId": "https://do312.com/venues/late-bar#place"
         }
     },
     {
@@ -113,9 +115,11 @@
     },
     {
         "name": "Avondale Music Hall",
-        "integrationType": "do312",
+        "integrationType": "jsonLd",
         "options": {
-            "url": "https://do312.com/venues/avondale-music-hall.json"
+            "url": "https://do312.com/venues/avondale-music-hall",
+            "eventLinkMustInclude": "/events/",
+            "requiredLocationId": "https://do312.com/venues/avondale-music-hall#place"
         }
     },
     {
@@ -320,9 +324,11 @@
     },
     {
         "name": "LiveWire Lounge",
-        "integrationType": "do312",
+        "integrationType": "jsonLd",
         "options": {
-            "url": "https://do312.com/venues/livewire-lounge.json"
+            "url": "https://do312.com/venues/livewire-lounge",
+            "eventLinkMustInclude": "/events/",
+            "requiredLocationId": "https://do312.com/venues/livewire-lounge#place"
         }
     },
     {
